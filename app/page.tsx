@@ -9,18 +9,30 @@ import CircularGauge from '@/components/CircularGauge';
 import HabitCard from '@/components/HabitCard';
 import StreakCounter from '@/components/StreakCounter';
 import WeeklyLog from '@/components/WeeklyLog';
+import HabitManagementModal from '@/components/HabitManagementModal';
+import MonthlyCalendar from '@/components/MonthlyCalendar';
+import YearlyOverview from '@/components/YearlyOverview';
+
+type View = 'daily' | 'monthly' | 'yearly';
 
 export default function Home() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [entries, setEntries] = useState<DailyEntry[]>([]);
   const [todayDate] = useState(getTodayString());
   const [mounted, setMounted] = useState(false);
+  const [view, setView] = useState<View>('daily');
+  const [showHabitModal, setShowHabitModal] = useState(false);
 
   useEffect(() => {
     setHabits(storage.getHabits());
     setEntries(storage.getEntries());
     setMounted(true);
   }, []);
+
+  const handleSaveHabits = (newHabits: Habit[]) => {
+    storage.saveHabits(newHabits);
+    setHabits(newHabits);
+  };
 
   const todayEntry = entries.find(e => e.date === todayDate) || {
     date: todayDate,
@@ -78,9 +90,21 @@ export default function Home() {
   const tasksRemaining = stats.todayTotal - stats.todayScore;
   const todayPercentage = Math.round(stats.todayPercentage * 100);
   const quote = getQuoteOfTheDay(todayDate);
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1;
 
   return (
-    <div className="bg-bg-dark text-text-main h-screen flex flex-col antialiased selection:bg-primary selection:text-black overflow-hidden">
+    <>
+      {/* Habit Management Modal */}
+      <HabitManagementModal
+        isOpen={showHabitModal}
+        onClose={() => setShowHabitModal(false)}
+        habits={habits}
+        onSave={handleSaveHabits}
+      />
+
+      <div className="bg-bg-dark text-text-main h-screen flex flex-col antialiased selection:bg-primary selection:text-black overflow-hidden">
       {/* Header */}
       <header className="w-full border-b border-card-border bg-bg-dark/80 backdrop-blur-xl">
         <div className="max-w-[1400px] mx-auto px-6">
@@ -92,32 +116,81 @@ export default function Home() {
               </div>
               <div>
                 <h1 className="font-display text-lg font-bold tracking-tight text-white leading-none">
-                  NEXUS<span className="text-primary">HABIT</span>
+                  HABIT <span className="text-primary">TRACKER</span>
                 </h1>
                 <span className="text-[9px] uppercase tracking-widest text-text-muted font-medium">
-                  System v2.4
+                  Daily Dashboard
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <button className="flex items-center justify-center size-9 rounded-full hover:bg-white/5 text-text-muted hover:text-primary transition-all duration-300 group">
-                <span className="material-symbols-outlined text-[20px] group-hover:rotate-90 transition-transform duration-500">
-                  settings
+            <div className="flex items-center gap-3">
+              {/* View Toggle */}
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-card-dark border border-card-border">
+                <button
+                  onClick={() => setView('daily')}
+                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${
+                    view === 'daily'
+                      ? 'bg-primary/10 text-primary border border-primary/30'
+                      : 'text-text-muted hover:text-white'
+                  }`}
+                >
+                  Daily
+                </button>
+                <button
+                  onClick={() => setView('monthly')}
+                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${
+                    view === 'monthly'
+                      ? 'bg-orange/10 text-orange border border-orange/30'
+                      : 'text-text-muted hover:text-white'
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  onClick={() => setView('yearly')}
+                  className={`px-3 py-1.5 rounded text-xs font-medium transition-all ${
+                    view === 'yearly'
+                      ? 'bg-grey/10 text-grey border border-grey/30'
+                      : 'text-text-muted hover:text-white'
+                  }`}
+                >
+                  Yearly
+                </button>
+              </div>
+
+              {/* Manage Habits Button */}
+              <button
+                onClick={() => setShowHabitModal(true)}
+                className="flex items-center justify-center size-9 rounded-full hover:bg-white/5 text-text-muted hover:text-primary transition-all duration-300 group"
+              >
+                <span className="material-symbols-outlined text-[20px]">
+                  edit_note
                 </span>
               </button>
-              <div className="size-9 rounded-full bg-card-border p-[2px] ring-2 ring-transparent hover:ring-primary/50 transition-all duration-300">
-                <div className="w-full h-full rounded-full bg-gradient-to-br from-primary to-secondary"></div>
-              </div>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Main Content - Single Screen */}
-      <main className="flex-1 w-full max-w-[1400px] mx-auto px-6 py-6 overflow-hidden">
-        <div className="h-full grid grid-cols-12 gap-6">
-          {/* Left Column - Habits (2 columns) */}
-          <div className="col-span-5 flex flex-col gap-4 overflow-hidden">
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-[1400px] mx-auto px-6 py-6 overflow-auto">
+        {view === 'monthly' ? (
+          <MonthlyCalendar
+            entries={entries}
+            year={currentYear}
+            month={currentMonth}
+            totalHabits={habits.length}
+          />
+        ) : view === 'yearly' ? (
+          <YearlyOverview
+            entries={entries}
+            year={currentYear}
+            totalHabits={habits.length}
+          />
+        ) : (
+          <div className="h-full grid grid-cols-12 gap-6">
+            {/* Left Column - Habits */}
+            <div className="col-span-5 flex flex-col gap-4 overflow-hidden">
             {/* Date & Quote */}
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
@@ -219,8 +292,10 @@ export default function Home() {
               </p>
             </div>
           </div>
-        </div>
+          </div>
+        )}
       </main>
-    </div>
+      </div>
+    </>
   );
 }

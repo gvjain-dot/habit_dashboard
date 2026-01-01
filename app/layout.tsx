@@ -15,8 +15,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "NexusHabit - System v2.4",
-  description: "Futuristic Habit Tracker Dashboard",
+  title: "Habit Tracker - Daily Dashboard",
+  description: "Track your daily habits and build consistency",
 };
 
 export default function RootLayout({
