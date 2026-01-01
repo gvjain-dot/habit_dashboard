@@ -90,7 +90,6 @@ export default function Home() {
   const tasksRemaining = stats.todayTotal - stats.todayScore;
   const todayPercentage = Math.round(stats.todayPercentage * 100);
   const quote = getQuoteOfTheDay(todayDate);
-  const today = new Date();
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth() + 1;
 
