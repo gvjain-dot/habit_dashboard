@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { storage } from '@/lib/storage';
-import { calculateStats, getTodayString } from '@/lib/calculations';
+import { calculateStats, getTodayString, getConsecutiveMissedDays } from '@/lib/calculations';
 import { getQuoteOfTheDay } from '@/lib/quotes';
 import { Habit, DailyEntry } from '@/types/habits';
 import CircularGauge from '@/components/CircularGauge';
@@ -34,22 +34,39 @@ export default function Home() {
     setHabits(newHabits);
   };
 
-  const todayEntry = entries.find(e => e.date === todayDate) || {
-    date: todayDate,
-    habits: {},
-  };
-
   const handleHabitToggle = (habitId: string, completed: boolean) => {
+    // Always get the latest entry from storage to avoid stale state
+    const currentEntry = storage.getEntryByDate(todayDate) || {
+      date: todayDate,
+      habits: {},
+    };
+
     const newEntry: DailyEntry = {
-      ...todayEntry,
+      ...currentEntry,
       habits: {
-        ...todayEntry.habits,
+        ...currentEntry.habits,
         [habitId]: completed,
       },
     };
 
     storage.upsertEntry(newEntry);
-    setEntries(storage.getEntries());
+
+    // Update state immediately with the new entries
+    setEntries(prevEntries => {
+      const index = prevEntries.findIndex(e => e.date === todayDate);
+      if (index >= 0) {
+        const updated = [...prevEntries];
+        updated[index] = newEntry;
+        return updated;
+      } else {
+        return [...prevEntries, newEntry];
+      }
+    });
+  };
+
+  const todayEntry = entries.find(e => e.date === todayDate) || {
+    date: todayDate,
+    habits: {},
   };
 
   const stats = calculateStats(entries, habits, todayDate);
@@ -221,14 +238,18 @@ export default function Home() {
 
               {/* Habit Cards - Scrollable if needed */}
               <div className="flex-1 overflow-y-auto pr-2 space-y-2">
-                {habits.map(habit => (
-                  <HabitCard
-                    key={habit.id}
-                    habit={habit}
-                    completed={todayEntry.habits[habit.id] || false}
-                    onToggle={handleHabitToggle}
-                  />
-                ))}
+                {habits.map(habit => {
+                  const consecutiveMissed = getConsecutiveMissedDays(habit.id, entries, todayDate);
+                  return (
+                    <HabitCard
+                      key={habit.id}
+                      habit={habit}
+                      completed={todayEntry.habits[habit.id] || false}
+                      onToggle={handleHabitToggle}
+                      consecutiveMissedDays={consecutiveMissed}
+                    />
+                  );
+                })}
               </div>
             </div>
           </div>

@@ -142,3 +142,31 @@ export function getWeeklyAverages(entries: DailyEntry[], habits: Habit[]): numbe
     return week.reduce((sum, val) => sum + val, 0) / week.length;
   });
 }
+
+export function getConsecutiveMissedDays(
+  habitId: string,
+  entries: DailyEntry[],
+  todayDate: string = getTodayString()
+): number {
+  let missedDays = 0;
+  const today = new Date(todayDate);
+
+  // Check backwards from yesterday (not including today)
+  for (let i = 1; i <= 7; i++) {
+    const checkDate = new Date(today);
+    checkDate.setDate(today.getDate() - i);
+    const dateStr = checkDate.toISOString().split('T')[0];
+
+    const entry = entries.find(e => e.date === dateStr);
+    const isCompleted = entry?.habits[habitId] || false;
+
+    if (isCompleted) {
+      // Found a completed day, stop counting
+      break;
+    } else {
+      missedDays++;
+    }
+  }
+
+  return missedDays;
+}
