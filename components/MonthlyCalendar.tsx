@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { DailyEntry } from '@/types/habits';
+import { DailyEntry, Habit } from '@/types/habits';
+import DayDetailModal from './DayDetailModal';
 
 interface MonthlyCalendarProps {
   entries: DailyEntry[];
   year: number;
   month: number; // 1-12
   totalHabits: number;
+  habits: Habit[];
 }
 
 interface DayData {
@@ -23,8 +25,10 @@ export default function MonthlyCalendar({
   year,
   month,
   totalHabits,
+  habits,
 }: MonthlyCalendarProps) {
   const [hoveredDay, setHoveredDay] = useState<DayData | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const daysInMonth = new Date(year, month, 0).getDate();
   const firstDay = new Date(year, month - 1, 1).getDay();
@@ -84,8 +88,19 @@ export default function MonthlyCalendar({
   const currentMonth = today.getMonth() + 1;
   const currentYear = today.getFullYear();
 
+  const selectedEntry = selectedDate ? entries.find(e => e.date === selectedDate) : undefined;
+
   return (
-    <div className="h-full flex flex-col">
+    <>
+      <DayDetailModal
+        isOpen={selectedDate !== null}
+        onClose={() => setSelectedDate(null)}
+        date={selectedDate || ''}
+        entry={selectedEntry}
+        habits={habits}
+      />
+
+      <div className="h-full flex flex-col">
       {/* Compact Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -143,9 +158,10 @@ export default function MonthlyCalendar({
                 key={day}
                 onMouseEnter={() => setHoveredDay(dayData)}
                 onMouseLeave={() => setHoveredDay(null)}
-                className={`relative flex items-center justify-center rounded-lg border transition-all duration-200 cursor-pointer min-h-[60px] ${bgColor} ${borderColor} hover:scale-105 ${
+                onClick={() => !isFuture && setSelectedDate(dayData.dateStr)}
+                className={`relative flex items-center justify-center rounded-lg border transition-all duration-200 min-h-[60px] ${bgColor} ${borderColor} hover:scale-105 ${
                   isToday ? 'ring-2 ring-primary ring-offset-1 ring-offset-bg-dark' : ''
-                }`}
+                } ${!isFuture ? 'cursor-pointer' : 'cursor-default'}`}
               >
                 <span className={`text-sm font-bold ${textColor}`}>{day}</span>
 
@@ -165,5 +181,6 @@ export default function MonthlyCalendar({
         </div>
       </div>
     </div>
+    </>
   );
 }

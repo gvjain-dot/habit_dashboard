@@ -2,7 +2,14 @@ import { DailyEntry, Habit, HabitStats } from '@/types/habits';
 
 export function getTodayString(): string {
   const today = new Date();
-  return today.toISOString().split('T')[0];
+  const dateStr = today.toISOString().split('T')[0];
+  console.log('getTodayString called:', {
+    date: today,
+    dateStr,
+    localDate: today.toLocaleDateString(),
+    timestamp: today.getTime()
+  });
+  return dateStr;
 }
 
 export function getMonthDates(year: number, month: number): string[] {
