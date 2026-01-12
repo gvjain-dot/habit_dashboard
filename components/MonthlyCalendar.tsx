@@ -1,12 +1,23 @@
 'use client';
 
-import { DailyEntry } from '@/types/habits';
+import { useState } from 'react';
+import { DailyEntry, Habit } from '@/types/habits';
+import DayDetailModal from './DayDetailModal';
 
 interface MonthlyCalendarProps {
   entries: DailyEntry[];
   year: number;
   month: number; // 1-12
   totalHabits: number;
+  habits: Habit[];
+}
+
+interface DayData {
+  day: number;
+  completion: number;
+  completedCount: number;
+  dateStr: string;
+  isPassed: boolean;
 }
 
 export default function MonthlyCalendar({
@@ -14,31 +25,57 @@ export default function MonthlyCalendar({
   year,
   month,
   totalHabits,
+  habits,
 }: MonthlyCalendarProps) {
+  const [hoveredDay, setHoveredDay] = useState<DayData | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+
   const daysInMonth = new Date(year, month, 0).getDate();
   const firstDay = new Date(year, month - 1, 1).getDay();
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
   const monthName = new Date(year, month - 1).toLocaleDateString('en-US', { month: 'long' });
 
-  const getCompletionForDate = (day: number) => {
+  const getDataForDate = (day: number): DayData => {
     const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const entry = entries.find(e => e.date === dateStr);
-    if (!entry) return 0;
-    const completed = Object.values(entry.habits).filter(Boolean).length;
-    return totalHabits > 0 ? (completed / totalHabits) * 100 : 0;
+    const completedCount = entry ? Object.values(entry.habits).filter(Boolean).length : 0;
+    const completion = totalHabits > 0 ? (completedCount / totalHabits) * 100 : 0;
+    const isPassed = completion >= 50; // 50% or more = passed
+    return { day, completion, completedCount, dateStr, isPassed };
   };
 
-  const getColorClass = (percentage: number) => {
-    if (percentage === 0) return 'bg-card-border text-text-subtle';
-    if (percentage < 25) return 'bg-red-500/20 text-red-400 border-red-500/30';
-    if (percentage < 50) return 'bg-orange/20 text-orange border-orange/30';
-    if (percentage < 75) return 'bg-blue-400/20 text-blue-400 border-blue-400/30';
-    return 'bg-primary/20 text-primary border-primary/30';
+  const getDayColor = (dayData: DayData, isFuture: boolean, isToday: boolean) => {
+    if (isFuture) {
+      return 'bg-card-dark border-grey-dark/30';
+    }
+
+    // Passed (50%+) = Cyan, Failed (<50% or no data) = Red/Orange
+    if (dayData.isPassed) {
+      return 'bg-primary/20 border-primary/40 hover:border-primary hover:shadow-[0_0_15px_rgba(0,240,255,0.3)]';
+    }
+
+    return 'bg-red-500/10 border-red-500/30 hover:border-red-500/60 hover:shadow-[0_0_12px_rgba(239,68,68,0.3)]';
   };
+
+  // Calculate stats
+  let passedDays = 0;
+  let failedDays = 0;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const data = getDataForDate(day);
+    const dayDate = new Date(year, month - 1, day);
+    if (dayDate <= new Date()) {
+      if (data.isPassed) {
+        passedDays++;
+      } else {
+        failedDays++;
+      }
+    }
+  }
 
   // Create calendar grid
-  const calendarDays = [];
+  const calendarDays: (number | null)[] = [];
   for (let i = 0; i < firstDay; i++) {
     calendarDays.push(null);
   }
@@ -46,71 +83,104 @@ export default function MonthlyCalendar({
     calendarDays.push(day);
   }
 
+  const today = new Date();
+  const currentDay = today.getDate();
+  const currentMonth = today.getMonth() + 1;
+  const currentYear = today.getFullYear();
+
+  const selectedEntry = selectedDate ? entries.find(e => e.date === selectedDate) : undefined;
+
   return (
-    <div className="flex flex-col gap-4">
-      <h3 className="font-display text-xl font-bold text-white">
-        {monthName} {year}
-      </h3>
+    <>
+      <DayDetailModal
+        isOpen={selectedDate !== null}
+        onClose={() => setSelectedDate(null)}
+        date={selectedDate || ''}
+        entry={selectedEntry}
+        habits={habits}
+      />
 
-      {/* Day Labels */}
-      <div className="grid grid-cols-7 gap-2">
-        {days.map((day) => (
-          <div key={day} className="text-center text-xs font-mono text-text-muted py-2">
-            {day}
+      <div className="h-full flex flex-col">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h3 className="font-display text-xl font-bold text-white">
+            {monthName} {year}
+          </h3>
+          <div className="flex items-center gap-4 mt-2 text-xs font-mono">
+            <span className="text-primary">{passedDays} passed</span>
+            <span className="text-text-muted">•</span>
+            <span className="text-red-400">{failedDays} failed</span>
           </div>
-        ))}
+        </div>
       </div>
 
-      {/* Calendar Grid */}
-      <div className="grid grid-cols-7 gap-2">
-        {calendarDays.map((day, index) => {
-          if (day === null) {
-            return <div key={`empty-${index}`} className="aspect-square" />;
-          }
-
-          const completion = getCompletionForDate(day);
-          const colorClass = getColorClass(completion);
-          const today = new Date();
-          const isToday =
-            day === today.getDate() &&
-            month === today.getMonth() + 1 &&
-            year === today.getFullYear();
-
-          return (
-            <div
-              key={day}
-              className={`aspect-square flex flex-col items-center justify-center rounded-lg border transition-all ${colorClass} ${
-                isToday ? 'ring-2 ring-primary' : ''
-              }`}
-            >
-              <div className="text-sm font-bold">{day}</div>
-              {completion > 0 && (
-                <div className="text-[9px] font-mono">{Math.round(completion)}%</div>
-              )}
+      {/* Compact Calendar Grid */}
+      <div className="flex-1 flex flex-col">
+        {/* Day Labels */}
+        <div className="grid grid-cols-7 gap-2 mb-2">
+          {days.map((day, idx) => (
+            <div key={idx} className="text-center text-[10px] font-mono text-text-muted">
+              {day.substring(0, 1)}
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
 
-      {/* Legend */}
-      <div className="flex items-center justify-center gap-4 text-xs font-mono text-text-muted pt-2">
-        <div className="flex items-center gap-2">
-          <div className="size-4 rounded bg-red-500/20 border border-red-500/30" />
-          &lt;25%
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="size-4 rounded bg-orange/20 border border-orange/30" />
-          25-50%
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="size-4 rounded bg-blue-400/20 border border-blue-400/30" />
-          50-75%
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="size-4 rounded bg-primary/20 border border-primary/30" />
-          &gt;75%
+        {/* Calendar */}
+        <div className="grid grid-cols-7 gap-2 flex-1">
+          {calendarDays.map((day, index) => {
+            if (day === null) {
+              return <div key={`empty-${index}`} />;
+            }
+
+            const dayData = getDataForDate(day);
+            const isToday = day === currentDay && month === currentMonth && year === currentYear;
+            const isFuture = new Date(year, month - 1, day) > today;
+
+            let bgColor = 'bg-card-dark';
+            let borderColor = 'border-card-border';
+            let textColor = 'text-text-muted';
+
+            if (!isFuture) {
+              if (dayData.isPassed) {
+                bgColor = 'bg-primary/10';
+                borderColor = 'border-primary/30';
+                textColor = 'text-primary';
+              } else {
+                bgColor = 'bg-red-500/10';
+                borderColor = 'border-red-500/30';
+                textColor = 'text-red-400';
+              }
+            }
+
+            return (
+              <div
+                key={day}
+                onMouseEnter={() => setHoveredDay(dayData)}
+                onMouseLeave={() => setHoveredDay(null)}
+                onClick={() => !isFuture && setSelectedDate(dayData.dateStr)}
+                className={`relative flex items-center justify-center rounded-lg border transition-all duration-200 min-h-[60px] ${bgColor} ${borderColor} hover:scale-105 ${
+                  isToday ? 'ring-2 ring-primary ring-offset-1 ring-offset-bg-dark' : ''
+                } ${!isFuture ? 'cursor-pointer' : 'cursor-default'}`}
+              >
+                <span className={`text-sm font-bold ${textColor}`}>{day}</span>
+
+                {/* Tooltip */}
+                {hoveredDay?.day === day && !isFuture && (
+                  <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none">
+                    <div className="bg-card-dark border border-card-border rounded px-2 py-1 shadow-xl whitespace-nowrap text-xs">
+                      <span className={dayData.isPassed ? 'text-primary' : 'text-red-400'}>
+                        {dayData.completedCount}/{totalHabits} ({Math.round(dayData.completion)}%)
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
+    </>
   );
 }

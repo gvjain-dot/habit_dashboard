@@ -16,21 +16,28 @@ export default function YearlyOverview({ entries, year, totalHabits }: YearlyOve
 
   const getMonthCompletion = (month: number) => {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const today = new Date();
     let totalCompletion = 0;
-    let daysWithData = 0;
+    let daysPassed = 0;
 
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dayDate = new Date(year, month, day);
+
+      // Only count days that have already passed
+      if (dayDate > today) break;
+
+      daysPassed++;
       const entry = entries.find(e => e.date === dateStr);
 
       if (entry) {
         const completed = Object.values(entry.habits).filter(Boolean).length;
         totalCompletion += totalHabits > 0 ? (completed / totalHabits) * 100 : 0;
-        daysWithData++;
       }
+      // If no entry, count as 0% (failed day)
     }
 
-    return daysWithData > 0 ? totalCompletion / daysWithData : 0;
+    return daysPassed > 0 ? totalCompletion / daysPassed : 0;
   };
 
   const getColorClass = (percentage: number) => {
